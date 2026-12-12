@@ -5,10 +5,10 @@
 #include <vector>
 
 #include <benchmark/benchmark.h>
+#include <folly/coro/BlockingWait.h>
+#include <folly/coro/Collect.h>
+#include <folly/coro/Task.h>
 #include <folly/executors/InlineExecutor.h>
-#include <folly/experimental/coro/BlockingWait.h>
-#include <folly/experimental/coro/Collect.h>
-#include <folly/experimental/coro/Task.h>
 #include <folly/futures/Future.h>
 #include <folly/futures/Promise.h>
 
@@ -49,7 +49,7 @@ folly::coro::Task<std::size_t> ComputeFibonacciAsync(detail::fy::TestExecutor* e
   if (n <= 1) {
     co_return 1;
   }
-  auto f0 = ComputeFibonacciAsync(e, n - 1).scheduleOn(e);
+  auto f0 = co_withExecutor(e, ComputeFibonacciAsync(e, n - 1));
   auto f1 = ComputeFibonacciAsync(e, n - 2);
   auto [r0, r1] = co_await folly::coro::collectAll(std::move(f0), std::move(f1));
   co_return r0 + r1;
@@ -270,7 +270,7 @@ void Folly::Latch(detail::fy::TestExecutor* tp, std::size_t task_count) {
 }
 
 void Folly::Reschedule(detail::fy::TestExecutor* tp) {
-  auto task = Reschedule100().scheduleOn(tp);
+  auto task = co_withExecutor(tp, Reschedule100());
   folly::coro::blockingWait(std::move(task));
 }
 
