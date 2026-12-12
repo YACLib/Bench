@@ -1,4 +1,5 @@
 #include <bench/async_mutex.hpp>
+#include <bench/await.hpp>
 #include <bench/collatz.hpp>
 #include <bench/fibonacci.hpp>
 #include <bench/latch.hpp>
@@ -12,26 +13,30 @@ namespace {
 
 using namespace bench;
 
-BENCH_YACLIB(Reschedule)->UseRealTime();
+BENCH_YACLIB_CORO(Reschedule)->UseRealTime();
 BENCH_CPPCORO(Reschedule)->UseRealTime();
 BENCH_FOLLY(Reschedule)->UseRealTime();
 
-BENCH_YACLIB(Latch)->UseRealTime()->Args({600});
+BENCH_YACLIB_CORO(Latch)->UseRealTime()->Args({600});
 BENCH_CPPCORO(Latch)->UseRealTime()->Args({600});
-// BENCH_FOLLY(Latch)->UseRealTime()->Args({600});
 
-// BENCH_STD(AsyncMutex)->UseRealTime();
-BENCH_YACLIB(AsyncMutex)->UseRealTime();
+BENCH_YACLIB_CORO(AsyncMutex)->UseRealTime();
 BENCH_CPPCORO(AsyncMutex)->UseRealTime();
-// BENCH_FOLLY(AsyncMutex)->UseRealTime();
 
-// BENCH_STD(Collatz)->UseRealTime()->ArgsProduct({{1, 2, 3, 7, 9, 25, 27, 313, 871, 2463, 6171}, {0}});
-BENCH_YACLIB(CollatzEager)->UseRealTime()->ArgsProduct({{1, 2, 3, 7, 9, 25, 27, 313, 871, 2463, 6171}, {0}});
+BENCH_YACLIB_CORO(AwaitRaw)->Arg(100);
+BENCH_CPPCORO(AwaitRaw)->Arg(100);
+
+BENCH_YACLIB_CORO(AwaitEvent)->Arg(100);
+BENCH_CPPCORO(AwaitEvent)->Arg(100);
+
+BENCH_YACLIB_CORO(AwaitFuture)->Arg(100);
+
+BENCH_YACLIB_CORO(CollatzEager)->UseRealTime()->ArgsProduct({{1, 2, 3, 7, 9, 25, 27, 313, 871, 2463, 6171}, {0}});
+BENCH_YACLIB_CORO(CollatzLazy)->UseRealTime()->ArgsProduct({{1, 2, 3, 7, 9, 25, 27, 313, 871, 2463, 6171}, {0}});
 BENCH_CPPCORO(CollatzLazy)->UseRealTime()->ArgsProduct({{1, 2, 3, 7, 9, 25, 27, 313, 871, 2463, 6171}, {0}});
 BENCH_FOLLY(CollatzLazy)->UseRealTime()->ArgsProduct({{1, 2, 3, 7, 9, 25, 27, 313, 871, 2463, 6171}, {0}});
 
-// BENCH_STD(Fibonacci)->UseRealTime()->ArgsProduct({{1, 2, 4, 8, 16}, {0}});
-BENCH_YACLIB(Fibonacci)->UseRealTime()->ArgsProduct({{1, 2, 4, 8, 16}, {0}});
+BENCH_YACLIB_CORO(Fibonacci)->UseRealTime()->ArgsProduct({{1, 2, 4, 8, 16}, {0}});
 BENCH_CPPCORO(Fibonacci)->UseRealTime()->ArgsProduct({{1, 2, 4, 8, 16}, {0}});
 BENCH_FOLLY(Fibonacci)->UseRealTime()->ArgsProduct({{1, 2, 4, 8, 16}, {0}});
 

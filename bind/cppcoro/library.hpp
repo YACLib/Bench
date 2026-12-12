@@ -70,6 +70,8 @@ struct CppCoro {
   static void AsyncMutex(detail::co::TestExecutor* tp);
   static void Latch(detail::co::TestExecutor* tp, std::size_t task_count);
   static void Reschedule(detail::co::TestExecutor* tp);
+  static int AwaitRaw(std::size_t n);
+  static int AwaitEvent(std::size_t n);
 };
 
 }  // namespace bench

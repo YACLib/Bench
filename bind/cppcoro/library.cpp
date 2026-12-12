@@ -4,15 +4,43 @@
 
 #include <bind/cppcoro/library.hpp>
 #include <cppcoro/async_latch.hpp>
+#include <cppcoro/single_consumer_event.hpp>
 #include <cppcoro/static_thread_pool.hpp>
 #include <cppcoro/sync_wait.hpp>
 #include <cppcoro/task.hpp>
 #include <cppcoro/when_all_ready.hpp>
+#include <util/raw_event.hpp>
 
 #include <cstddef>
+#include <memory>
+#include <vector>
 
 namespace bench {
 namespace {
+
+template <typename Event>
+cppcoro::task<int> Consumer(Event* events, std::size_t n) {
+  int sum = 0;
+  for (std::size_t i = 0; i != n; ++i) {
+    co_await events[i];
+    ++sum;
+  }
+  co_return sum;
+}
+
+cppcoro::task<> RawProducer(RawEvent* events, std::size_t n) {
+  for (std::size_t i = 0; i != n; ++i) {
+    events[i].Set();
+  }
+  co_return;
+}
+
+cppcoro::task<> EventProducer(cppcoro::single_consumer_event* events, std::size_t n) {
+  for (std::size_t i = 0; i != n; ++i) {
+    events[i].set();
+  }
+  co_return;
+}
 
 cppcoro::task<> ComputeCollatz(std::size_t x) {
   if (x <= 1) {
@@ -180,6 +208,20 @@ void CppCoro::Latch(detail::co::TestExecutor* tp, std::size_t tasks_count) {
 void CppCoro::Reschedule(detail::co::TestExecutor* tp) {
   auto task = Reschedule100(*tp);
   cppcoro::sync_wait(std::move(task));
+}
+
+int CppCoro::AwaitRaw(std::size_t n) {
+  std::vector<RawEvent> events(n);
+  auto [consumer, producer] =
+    cppcoro::sync_wait(cppcoro::when_all_ready(Consumer(events.data(), n), RawProducer(events.data(), n)));
+  return consumer.result();
+}
+
+int CppCoro::AwaitEvent(std::size_t n) {
+  auto events = std::make_unique<cppcoro::single_consumer_event[]>(n);
+  auto [consumer, producer] =
+    cppcoro::sync_wait(cppcoro::when_all_ready(Consumer(events.get(), n), EventProducer(events.get(), n)));
+  return consumer.result();
 }
 
 }  // namespace bench

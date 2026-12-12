@@ -1,14 +1,21 @@
 #include <bind/yaclib/intrusive_list.hpp>
 #include <bind/yaclib/library.hpp>
+#include <util/raw_event.hpp>
 #include <util/semaphore.hpp>
+#include <yaclib/algo/one_shot_event.hpp>
 #include <yaclib/algo/wait_group.hpp>
+#include <yaclib/async/contract.hpp>
 #include <yaclib/async/future.hpp>
-#include <yaclib/coro/await.hpp>
-#include <yaclib/coro/future.hpp>
-#include <yaclib/coro/mutex.hpp>
-#include <yaclib/coro/on.hpp>
-#include <yaclib/coro/task.hpp>
+#include <yaclib/async/wait.hpp>
 #include <yaclib/exe/inline.hpp>
+
+#ifdef YACLIB_CORO_ENABLE
+#  include <yaclib/coro/await.hpp>
+#  include <yaclib/coro/future.hpp>
+#  include <yaclib/coro/mutex.hpp>
+#  include <yaclib/coro/on.hpp>
+#  include <yaclib/coro/task.hpp>
+#endif
 
 #include <future>
 #include <thread>
@@ -34,6 +41,7 @@ yaclib::FutureOn<int> Thens(yaclib::FutureOn<int> f, std::size_t n, bool is_exec
   return f;
 }
 
+#ifdef YACLIB_CORO_ENABLE
 yaclib::Future<> Reschedule100(yaclib::IExecutor& tp) {
   for (int i = 0; i < 100; ++i) {
     co_await On(tp);
@@ -81,19 +89,43 @@ yaclib::Future<> ComputeCollatzEager(std::size_t x) {
   co_return{};
 }
 
-/*yaclib::Task<> ComputeCollatzLazy(std::size_t x) {
+yaclib::Task<int> RawConsumer(RawEvent* events, std::size_t n) {
+  int sum = 0;
+  for (std::size_t i = 0; i != n; ++i) {
+    co_await events[i];
+    ++sum;
+  }
+  co_return sum;
+}
+
+yaclib::Task<int> EventConsumer(yaclib::OneShotEvent* events, std::size_t n) {
+  int sum = 0;
+  for (std::size_t i = 0; i != n; ++i) {
+    co_await events[i];
+    ++sum;
+  }
+  co_return sum;
+}
+
+yaclib::Task<int> FutureConsumer(yaclib::Future<int>* futures, std::size_t n) {
+  int sum = 0;
+  for (std::size_t i = 0; i != n; ++i) {
+    sum += co_await std::move(futures[i]);
+  }
+  co_return sum;
+}
+
+yaclib::Task<> ComputeCollatzLazy(std::size_t x) {
   if (x <= 1) {
     co_return{};
   }
   if (x % 2 == 0) {
-    auto foo = ComputeCollatzLazy(x / 2);
-    co_await Await(foo);
+    co_await ComputeCollatzLazy(x / 2);
     co_return{};
   }
-  auto foo = ComputeCollatzLazy(3 * x + 1);
-  co_await Await(foo);
+  co_await ComputeCollatzLazy(3 * x + 1);
   co_return{};
-}*/
+}
 
 yaclib::Future<std::size_t> ComputeFibonacciAsync(yaclib::IExecutor& e, std::size_t n);
 
@@ -117,6 +149,7 @@ yaclib::Future<std::size_t> ComputeFibonacciAsync(yaclib::IExecutor& e, std::siz
   co_await Await(f1, f2);
   co_return std::move(f1).Touch().Ok() + std::move(f2).Touch().Ok();
 }
+#endif
 
 }  // namespace
 namespace detail::yb {
@@ -201,10 +234,8 @@ void YACLib::ReleaseExecutor(detail::yb::TestExecutor* e) {
 
 void YACLib::SomeThens(detail::yb::TestExecutor* executor, size_t n, bool no_inline) {
   bool is_executor = executor != nullptr;
-  // hack for old api
-  auto core = std::move(yaclib::MakeFuture(42).GetCore());
-  core->_executor = executor != nullptr ? executor : &yaclib::MakeInline();
-  auto f = yaclib::FutureOn{std::move(core)};
+  auto [f, p] = yaclib::MakeContractOn<int>(executor != nullptr ? *executor : yaclib::MakeInline());
+  std::move(p).Set(42);
   f = Thens(std::move(f), n, is_executor && no_inline);
   f = Thens(std::move(f), 1, is_executor);
   f = Thens(std::move(f), n, is_executor && no_inline);
@@ -333,9 +364,50 @@ template void YACLib::ComplexBenchmark<Blob<2048>>();
 template void YACLib::ComplexBenchmark<Blob<4096>>();
 template void YACLib::ComplexBenchmark<Blob<8192>>();
 
+#ifdef YACLIB_CORO_ENABLE
 void YACLib::CollatzEager(std::size_t x) {
   auto future = ComputeCollatzEager(x);
   std::ignore = std::move(future).Get().Ok();
+}
+
+void YACLib::CollatzLazy(std::size_t x) {
+  auto task = ComputeCollatzLazy(x);
+  std::ignore = std::move(task).Get().Ok();
+}
+
+int YACLib::AwaitRaw(std::size_t n) {
+  std::vector<RawEvent> events(n);
+  auto consumer = RawConsumer(events.data(), n).ToFuture();
+  for (auto& event : events) {
+    event.Set();
+  }
+  return std::move(consumer).Get().Ok();
+}
+
+int YACLib::AwaitEvent(std::size_t n) {
+  auto events = std::make_unique<yaclib::OneShotEvent[]>(n);
+  auto consumer = EventConsumer(events.get(), n).ToFuture();
+  for (std::size_t i = 0; i != n; ++i) {
+    events[i].Set();
+  }
+  return std::move(consumer).Get().Ok();
+}
+
+int YACLib::AwaitFuture(std::size_t n) {
+  std::vector<yaclib::Future<int>> futures;
+  std::vector<yaclib::Promise<int>> promises;
+  futures.reserve(n);
+  promises.reserve(n);
+  for (std::size_t i = 0; i != n; ++i) {
+    auto [f, p] = yaclib::MakeContract<int>();
+    futures.push_back(std::move(f));
+    promises.push_back(std::move(p));
+  }
+  auto consumer = FutureConsumer(futures.data(), n).ToFuture();
+  for (auto& promise : promises) {
+    std::move(promise).Set(1);
+  }
+  return std::move(consumer).Get().Ok();
 }
 
 void YACLib::Fibonacci(detail::yb::TestExecutor* tp, std::size_t n) {
@@ -344,7 +416,7 @@ void YACLib::Fibonacci(detail::yb::TestExecutor* tp, std::size_t n) {
 }
 
 void YACLib::AsyncMutex(detail::yb::TestExecutor* tp) {
-  yaclib::Mutex<false, 255> m;
+  yaclib::Mutex<> m;
   std::size_t shared_id = 0;
   yaclib::WaitGroup<> wg{kClients};
   for (std::size_t i = 0; i < kClients; ++i) {
@@ -374,5 +446,6 @@ void YACLib::Reschedule(detail::yb::TestExecutor* tp) {
   auto task = Reschedule100(*tp);
   std::ignore = std::move(task).Get().Ok();
 }
+#endif
 
 }  // namespace bench

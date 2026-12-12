@@ -2,16 +2,15 @@
 
 #include <cstdint>
 #include <initializer_list>
+#include <memory>
 
 #include <benchmark/benchmark.h>
 
 #define BENCH2(name, library, arg)                                                                                     \
-  BENCHMARK_PRIVATE_DECLARE(name) = (::benchmark::internal::RegisterBenchmarkInternal(                                 \
-    new ::benchmark::internal::FunctionBenchmark(#name "/" #library "/" #arg, name<library, arg>)))
+  BENCHMARK_PRIVATE_DECLARE(name) = ::benchmark::RegisterBenchmark(#name "/" #library "/" #arg, name<library, arg>)
 
 #define BENCH1(name, library)                                                                                          \
-  BENCHMARK_PRIVATE_DECLARE(name) = (::benchmark::internal::RegisterBenchmarkInternal(                                 \
-    new ::benchmark::internal::FunctionBenchmark(#name "/" #library, name<library>)))
+  BENCHMARK_PRIVATE_DECLARE(name) = ::benchmark::RegisterBenchmark(#name "/" #library, name<library>)
 
 #define GET_MACRO(_1, _2, _3, NAME, ...) NAME
 
@@ -23,6 +22,10 @@ struct EmptyBenchmark {
   }
 
   constexpr const EmptyBenchmark* Args(const std::initializer_list<std::int64_t>&) const {
+    return this;
+  }
+
+  constexpr const EmptyBenchmark* Arg(std::int64_t) const {
     return this;
   }
 
@@ -68,10 +71,28 @@ static constexpr EmptyBenchmark kEmptyBenchmark;
 #  define BENCH_YACLIB(name, ...) EMPTY_BENCH(name)
 #endif
 
+#if defined(YACLIB_ENABLE) && defined(YACLIB_CORO_ENABLE)
+#  define BENCH_YACLIB_CORO(name, ...) BENCH(name, YACLib, ##__VA_ARGS__)
+#else
+#  define BENCH_YACLIB_CORO(name, ...) EMPTY_BENCH(name)
+#endif
+
 #ifdef CPPCORO_ENABLE
 #  define BENCH_CPPCORO(name, ...) BENCH(name, CppCoro, ##__VA_ARGS__)
 #else
 #  define BENCH_CPPCORO(name, ...) EMPTY_BENCH(name)
+#endif
+
+#ifdef UNIFEX_ENABLE
+#  define BENCH_UNIFEX(name, ...) BENCH(name, Unifex, ##__VA_ARGS__)
+#else
+#  define BENCH_UNIFEX(name, ...) EMPTY_BENCH(name)
+#endif
+
+#ifdef ASYNC_SIMPLE_ENABLE
+#  define BENCH_ASYNC_SIMPLE(name, ...) BENCH(name, AsyncSimple, ##__VA_ARGS__)
+#else
+#  define BENCH_ASYNC_SIMPLE(name, ...) EMPTY_BENCH(name)
 #endif
 
 #ifdef FOLLY_ENABLE

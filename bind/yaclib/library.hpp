@@ -36,6 +36,10 @@ class TestExecutor final : public yaclib::IExecutor {
 
   [[nodiscard]] Type Tag() const noexcept final;
 
+  [[nodiscard]] bool Alive() const noexcept final {
+    return true;
+  }
+
   void Submit(yaclib::Job& job) noexcept final;
 
   std::mutex _m;
@@ -108,6 +112,10 @@ struct YACLib {
   static void Contention(benchmark::State& state, std::size_t iterations = 10'000);
 
   static void CollatzEager(std::size_t x);
+  static void CollatzLazy(std::size_t x);
+  static int AwaitRaw(std::size_t n);
+  static int AwaitEvent(std::size_t n);
+  static int AwaitFuture(std::size_t n);
   static void Fibonacci(detail::yb::TestExecutor* tp, size_t n);
   static void AsyncMutex(detail::yb::TestExecutor* tp);
   static void Latch(detail::yb::TestExecutor* tp, std::size_t task_count);
