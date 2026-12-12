@@ -1,5 +1,4 @@
 #include <bind/stdexec/library.hpp>
-
 #include <exec/task.hpp>
 #include <stdexec/execution.hpp>
 

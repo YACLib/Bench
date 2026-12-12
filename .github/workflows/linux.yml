@@ -4,72 +4,42 @@ on:
   workflow_dispatch:
   push:
     branches: [ main ]
-    paths: [ '**.cpp', '**.hpp', '**.cmake', '**/CMakeLists.txt' ]
+    paths: [ '**.cpp', '**.hpp', '**.cmake', '**/CMakeLists.txt', '.github/workflows/linux.yml' ]
   pull_request:
     branches: [ main ]
-    paths: [ '**.cpp', '**.hpp', '**.cmake' ]
+    paths: [ '**.cpp', '**.hpp', '**.cmake', '**/CMakeLists.txt', '.github/workflows/linux.yml' ]
 
 jobs:
   main:
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
-        os: [ ubuntu-22.04 ]
-        build_type: [ Debug, RelWithDebInfo ]
-        compiler: [ clang_libcxx, clang_libstdcxx, gcc_libstdcxx ]
+        build_type: [ Debug, Release ]
+        compiler: [ clang, gcc ]
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
 
-      - name: Update deps on Linux
+      - name: Install the toolchain
         run: |
           sudo apt-get update
-          sudo wget -O - https://apt.llvm.org/llvm-snapshot.gpg.key | sudo apt-key add -
-          sudo add-apt-repository "deb http://apt.llvm.org/jammy/     llvm-toolchain-jammy-14   main"
-          sudo apt-get update
-          sudo apt-get install ninja-build gcc-11 g++-11 libstdc++-11-dev clang-14 lld-14 libc++-14-dev libc++abi-14-dev libboost-thread-dev
-          sudo ln -sf /usr/bin/lld-14 /usr/local/bin/ld
-          sudo update-alternatives                                                                                     \
-            --install /usr/bin/gcc        gcc        /usr/bin/gcc-11        200                                        \
-            --slave   /usr/bin/g++        g++        /usr/bin/g++-11                                                   \
-            --slave   /usr/bin/gcc-ar     gcc-ar     /usr/bin/gcc-ar-11                                                \
-            --slave   /usr/bin/gcc-nm     gcc-nm     /usr/bin/gcc-nm-11                                                \
-            --slave   /usr/bin/gcc-ranlib gcc-ranlib /usr/bin/gcc-ranlib-11                                            \
-            --slave   /usr/bin/gcov       gcov       /usr/bin/gcov-11                                                  \
-            --slave   /usr/bin/gcov-tool  gcov-tool  /usr/bin/gcov-tool-11                                             \
-            --slave   /usr/bin/gcov-dump  gcov-dump  /usr/bin/gcov-dump-11
-          sudo update-alternatives --auto gcc
-          sudo update-alternatives                                                                                     \
-            --install /usr/bin/cpp        cpp        /usr/bin/cpp-11        200
-          sudo update-alternatives --auto cpp
+          sudo apt-get install -y ninja-build clang lld g++
 
-      - name: Configure CMake Posix
+      - name: Configure
         run: |
-          build_type=${{ matrix.build_type }}
-          dir="build_${{ matrix.compiler }}"
-          if [[ "${{ matrix.compiler }}" == "gcc_libstdcxx" ]]; then
-            cxx_compiler=g++-11
+          if [[ "${{ matrix.compiler }}" == "gcc" ]]; then
+            compilers=(-DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++)
           else
-            cxx_compiler=clang++-14
+            compilers=(-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++)
           fi
-          if [[ "${{ matrix.compiler }}" == "clang_libcxx" ]]; then
-            options="-DLIBCXX=ON"            
-          else
-            options="-DBOOST_THREAD=ON"
-          fi
-          cmake -S . -B $dir                                                                                           \
-            -DCMAKE_BUILD_TYPE=$build_type                                                                             \
-            -DCMAKE_CXX_COMPILER=${cxx_compiler}                                                                       \
-            -G"Ninja"                                                                                                  \
-            -DSTD=ON                                                                                                   \
-            -DYACLIB=v2022.08.23                                                                                       \
-            $options
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} "${compilers[@]}" \
+            -DYACLIB=main -DSTD=ON -DCPPCORO=ON -DUNIFEX=ON -DASYNC_SIMPLE=ON -DSTDEXEC=ON -DLIBCORO=ON
 
       - name: Build
+        run: cmake --build build
+
+      - name: Run each benchmark once
         run: |
-          for dir in build*/; do
-            echo $dir
-            cmake --build $dir --config ${{ matrix.build_type }}
-            echo
-          done
+          ./build/coro --benchmark_min_time=1x
+          ./build/future --benchmark_min_time=1x

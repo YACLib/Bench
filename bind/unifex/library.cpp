@@ -1,5 +1,4 @@
 #include <bind/unifex/library.hpp>
-
 #include <unifex/async_manual_reset_event.hpp>
 #include <unifex/sync_wait.hpp>
 #include <unifex/task.hpp>

@@ -4,30 +4,19 @@ on:
   workflow_dispatch:
   push:
     branches: [ main ]
-    paths: [ '**.cpp', '**.hpp' ]
+    paths: [ '**.cpp', '**.hpp', '.clang-format', '.github/workflows/format.yml' ]
   pull_request:
     branches: [ main ]
-    paths: [ '**.cpp', '**.hpp' ]
+    paths: [ '**.cpp', '**.hpp', '.clang-format', '.github/workflows/format.yml' ]
 
 jobs:
-  # TODO(MBkkt) clang-format 14, now this extension doesn't work, because clang-14 not really released yet
-  # TODO(MBkkt) Use our own script instead of github action, same as in /.githooks
-  # TODO(MBkkt) Check cmake format?
-  # TODO(MBkkt) Check markdown format?
-  # TODO(MBkkt) Add option or workflow for reformat
-
   main:
-    runs-on: ubuntu-22.04
-    strategy:
-      fail-fast: false
-      matrix:
-        path:
-          - '.'
-
+    runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
       - name: Run clang-format style check
-        uses: jidicula/clang-format-action@v4.6.2
+        uses: jidicula/clang-format-action@v4
         with:
-          clang-format-version: 13
-          check-path: ${{ matrix.path }}
+          clang-format-version: '20'
+          check-path: '.'
+          exclude-regex: '^\./vendor/'
