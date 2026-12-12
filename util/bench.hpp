@@ -95,6 +95,18 @@ static constexpr EmptyBenchmark kEmptyBenchmark;
 #  define BENCH_ASYNC_SIMPLE(name, ...) EMPTY_BENCH(name)
 #endif
 
+#ifdef STDEXEC_ENABLE
+#  define BENCH_STDEXEC(name, ...) BENCH(name, Stdexec, ##__VA_ARGS__)
+#else
+#  define BENCH_STDEXEC(name, ...) EMPTY_BENCH(name)
+#endif
+
+#ifdef LIBCORO_ENABLE
+#  define BENCH_LIBCORO(name, ...) BENCH(name, Libcoro, ##__VA_ARGS__)
+#else
+#  define BENCH_LIBCORO(name, ...) EMPTY_BENCH(name)
+#endif
+
 #ifdef FOLLY_ENABLE
 #  define BENCH_FOLLY(name, ...) BENCH(name, Folly, ##__VA_ARGS__)
 #else

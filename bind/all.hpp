@@ -12,6 +12,22 @@
 #  include <bind/cppcoro/library.hpp>
 #endif
 
+#ifdef UNIFEX_ENABLE
+#  include <bind/unifex/library.hpp>
+#endif
+
+#ifdef ASYNC_SIMPLE_ENABLE
+#  include <bind/async_simple/library.hpp>
+#endif
+
+#ifdef STDEXEC_ENABLE
+#  include <bind/stdexec/library.hpp>
+#endif
+
+#ifdef LIBCORO_ENABLE
+#  include <bind/libcoro/library.hpp>
+#endif
+
 #ifdef FOLLY_ENABLE
 #  include <bind/folly/library.hpp>
 #endif

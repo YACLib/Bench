@@ -33,6 +33,12 @@ endif ()
 
 find_package(Threads REQUIRED)
 
+if (NOT TARGET std::coroutines)
+  add_library(std::coroutines INTERFACE IMPORTED)
+endif ()
+set(Coroutines_FOUND TRUE)
+set(CXX_COROUTINES_HAVE_COROUTINES TRUE)
+
 find_package(benchmark QUIET)
 if (NOT benchmark_FOUND)
   set(BENCHMARK_ENABLE_TESTING OFF)
@@ -88,8 +94,33 @@ if (ASYNC_SIMPLE)
     GIT_TAG main
     )
   FetchContent_MakeAvailable(async_simple)
-  list(APPEND BENCH_LIBRARIES async_simple_static)
+  list(APPEND BENCH_LIBRARIES async_simple_header_only)
   list(APPEND BENCH_DEFINITIONS ASYNC_SIMPLE_ENABLE)
+endif ()
+if (STDEXEC)
+  FetchContent_Declare(stdexec
+    GIT_REPOSITORY https://github.com/NVIDIA/stdexec.git
+    GIT_TAG main
+    SOURCE_SUBDIR include
+    )
+  FetchContent_MakeAvailable(stdexec)
+  add_library(bench_stdexec INTERFACE)
+  target_include_directories(bench_stdexec INTERFACE ${stdexec_SOURCE_DIR}/include)
+  list(APPEND BENCH_LIBRARIES bench_stdexec)
+  list(APPEND BENCH_DEFINITIONS STDEXEC_ENABLE)
+endif ()
+if (LIBCORO)
+  set(LIBCORO_FEATURE_NETWORKING OFF CACHE BOOL "" FORCE)
+  set(LIBCORO_FEATURE_TLS OFF CACHE BOOL "" FORCE)
+  set(LIBCORO_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+  set(LIBCORO_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(libcoro
+    GIT_REPOSITORY https://github.com/jbaldwin/libcoro.git
+    GIT_TAG main
+    )
+  FetchContent_MakeAvailable(libcoro)
+  list(APPEND BENCH_LIBRARIES libcoro)
+  list(APPEND BENCH_DEFINITIONS LIBCORO_ENABLE)
 endif ()
 if (FOLLY)
   find_package(folly CONFIG REQUIRED)

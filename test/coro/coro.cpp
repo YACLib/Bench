@@ -28,12 +28,18 @@ BENCH_CPPCORO(AwaitRaw)->Arg(100);
 
 BENCH_YACLIB_CORO(AwaitEvent)->Arg(100);
 BENCH_CPPCORO(AwaitEvent)->Arg(100);
+BENCH_UNIFEX(AwaitEvent)->Arg(100);
+BENCH_LIBCORO(AwaitEvent)->Arg(100);
 
 BENCH_YACLIB_CORO(AwaitFuture)->Arg(100);
 
 BENCH_YACLIB_CORO(CollatzEager)->UseRealTime()->ArgsProduct({{1, 2, 3, 7, 9, 25, 27, 313, 871, 2463, 6171}, {0}});
 BENCH_YACLIB_CORO(CollatzLazy)->UseRealTime()->ArgsProduct({{1, 2, 3, 7, 9, 25, 27, 313, 871, 2463, 6171}, {0}});
 BENCH_CPPCORO(CollatzLazy)->UseRealTime()->ArgsProduct({{1, 2, 3, 7, 9, 25, 27, 313, 871, 2463, 6171}, {0}});
+BENCH_UNIFEX(CollatzLazy)->UseRealTime()->ArgsProduct({{1, 2, 3, 7, 9, 25, 27, 313, 871, 2463, 6171}, {0}});
+BENCH_ASYNC_SIMPLE(CollatzLazy)->UseRealTime()->ArgsProduct({{1, 2, 3, 7, 9, 25, 27, 313, 871, 2463, 6171}, {0}});
+BENCH_STDEXEC(CollatzLazy)->UseRealTime()->ArgsProduct({{1, 2, 3, 7, 9, 25, 27, 313, 871, 2463, 6171}, {0}});
+BENCH_LIBCORO(CollatzLazy)->UseRealTime()->ArgsProduct({{1, 2, 3, 7, 9, 25, 27, 313, 871, 2463, 6171}, {0}});
 BENCH_FOLLY(CollatzLazy)->UseRealTime()->ArgsProduct({{1, 2, 3, 7, 9, 25, 27, 313, 871, 2463, 6171}, {0}});
 
 BENCH_YACLIB_CORO(Fibonacci)->UseRealTime()->ArgsProduct({{1, 2, 4, 8, 16}, {0}});
